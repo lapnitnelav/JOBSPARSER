@@ -1,0 +1,11 @@
+{
+  "name": "jobsparser",
+  "version": "1.0.0",
+  "description": "Jobs.ie scraper tools",
+  "scripts": {
+    "navigate": "node navigate_demo.js"
+  },
+  "dependencies": {
+    "puppeteer": "^23.0.0"
+  }
+}

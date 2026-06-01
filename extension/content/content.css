@@ -1,0 +1,265 @@
+#scraper-ui {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  background: #1e1e1e;
+  color: #d4d4d4;
+  padding: 16px;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, monospace;
+  font-size: 12px;
+  z-index: 999999;
+  min-width: 280px;
+}
+
+#scraper-ui h3 {
+  margin: 0 0 12px 0;
+  color: #4ec9b0;
+  font-size: 14px;
+  padding-right: 24px;
+}
+
+#scraper-ui .stat {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 0;
+  border-bottom: 1px solid #3e3e42;
+}
+
+#scraper-ui .stat-label {
+  color: #9cdcfe;
+}
+
+#scraper-ui .stat-value {
+  color: #4ec9b0;
+  font-weight: 600;
+}
+
+#scraper-ui .status {
+  margin: 12px 0;
+  padding: 8px;
+  background: #252526;
+  border-radius: 4px;
+  text-align: center;
+  font-size: 11px;
+}
+
+#scraper-ui .log {
+  margin-top: 12px;
+  padding: 8px;
+  background: #252526;
+  border-radius: 4px;
+  max-height: 120px;
+  overflow-y: auto;
+  font-size: 10px;
+}
+
+#scraper-ui .log-entry {
+  padding: 2px 0;
+  color: #858585;
+}
+
+#scraper-ui .log-entry.success {
+  color: #4ec9b0;
+}
+
+#scraper-ui .log-entry.error {
+  color: #f48771;
+}
+
+#scraper-ui .minimize-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: transparent;
+  border: none;
+  color: #858585;
+  cursor: pointer;
+  font-size: 16px;
+  padding: 0;
+  width: 20px;
+  height: 20px;
+  line-height: 20px;
+}
+
+#scraper-ui .minimize-btn:hover {
+  color: #d4d4d4;
+}
+
+#scraper-ui.minimized {
+  min-width: auto;
+}
+
+#scraper-ui.minimized .content {
+  display: none;
+}
+
+#scraper-ui .buttons {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+#scraper-ui .btn {
+  flex: 1;
+  padding: 10px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  font-family: inherit;
+}
+
+#scraper-ui .btn-start {
+  background: #4ec9b0;
+  color: #1e1e1e;
+}
+
+#scraper-ui .btn-start:hover {
+  background: #6edcc0;
+}
+
+#scraper-ui .btn-stop {
+  background: #d16969;
+  color: white;
+}
+
+#scraper-ui .btn-stop:hover {
+  background: #f14c4c;
+}
+
+#scraper-ui .btn-details {
+  background: #0e639c;
+  color: white;
+}
+
+#scraper-ui .btn-details:hover {
+  background: #1177bb;
+}
+
+#scraper-ui .detail-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+#scraper-ui .limit-input {
+  width: 60px;
+  padding: 8px;
+  border: 1px solid #3e3e42;
+  border-radius: 4px;
+  background: #252526;
+  color: #d4d4d4;
+  font-size: 12px;
+  text-align: center;
+}
+
+#scraper-ui .delay-setting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 8px;
+  background: #252526;
+  border-radius: 4px;
+}
+
+#scraper-ui .delay-label {
+  color: #9cdcfe;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+#scraper-ui .delay-input {
+  width: 50px;
+  padding: 6px;
+  border: 1px solid #3e3e42;
+  border-radius: 4px;
+  background: #1e1e1e;
+  color: #d4d4d4;
+  font-size: 12px;
+  text-align: center;
+}
+
+#scraper-ui .delay-info {
+  color: #858585;
+  font-size: 10px;
+  flex-shrink: 0;
+}
+
+#scraper-ui .btn-stats {
+  width: 100%;
+  background: #6a9955;
+  color: white;
+  margin-top: 8px;
+}
+
+#scraper-ui .btn-stats:hover {
+  background: #7ec064;
+}
+
+#scraper-ui .stats-panel {
+  margin-top: 12px;
+  padding: 12px;
+  background: #252526;
+  border-radius: 4px;
+  border: 1px solid #3e3e42;
+}
+
+#scraper-ui .stats-header {
+  color: #4ec9b0;
+  font-weight: 600;
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+
+#scraper-ui .stats-content {
+  font-size: 11px;
+}
+
+#scraper-ui .stat-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0;
+  border-bottom: 1px solid #3e3e42;
+}
+
+#scraper-ui .stat-row:last-of-type {
+  border-bottom: none;
+}
+
+#scraper-ui .stat-row span:first-child {
+  color: #9cdcfe;
+}
+
+#scraper-ui .stat-row span:last-child {
+  color: #4ec9b0;
+  font-weight: 600;
+}
+
+#scraper-ui .recent-header {
+  color: #9cdcfe;
+  margin-top: 12px;
+  margin-bottom: 6px;
+  font-size: 11px;
+}
+
+#scraper-ui .recent-job {
+  padding: 4px 0;
+  color: #d4d4d4;
+  font-size: 10px;
+  border-bottom: 1px solid #3e3e42;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#scraper-ui .recent-job:last-child {
+  border-bottom: none;
+}
+
+#scraper-ui .recent-job .company {
+  color: #858585;
+}

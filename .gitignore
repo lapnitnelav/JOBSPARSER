@@ -1,0 +1,10 @@
+/data/*
+/activate/*
+/venv/*
+__pycache__/*
+*.pyc
+*.pyo
+*.pyd
+node_modules/*
+*.pem
+/*.py

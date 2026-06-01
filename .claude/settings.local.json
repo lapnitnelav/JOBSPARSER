@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(wsl python3:*)",
+      "Bash(wsl uv venv:*)",
+      "Bash(wsl playwright install-deps:*)",
+      "Bash(curl:*)",
+      "Bash(wsl bash -c:*)"
+    ]
+  }
+}

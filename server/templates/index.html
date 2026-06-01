@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Job Scraper Monitor</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <!-- Toast Notification -->
+    <div id="toast" class="toast">
+        <div class="toast-content">
+            <span class="toast-icon" id="toast-icon"></span>
+            <span class="toast-message" id="toast-message"></span>
+        </div>
+    </div>
+
+    <h1>Job Scraper Dashboard</h1>
+
+    <div class="top-section">
+        <div class="stats">
+            <h2>Live Stats</h2>
+            <div class="stat-item">
+                <span class="stat-label">Current Page:</span>
+                <span class="stat-value" id="current-page">-</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Total Jobs in DB:</span>
+                <span class="stat-value" id="db-total">-</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Listings Only:</span>
+                <span class="stat-value" id="listings-only">-</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">With Details:</span>
+                <span class="stat-value" id="with-details">-</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Pending:</span>
+                <span class="stat-value" id="pending">-</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Failed:</span>
+                <span class="stat-value" id="failed">-</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">With Summary:</span>
+                <span class="stat-value" id="with-summary">-</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Status:</span>
+                <span class="stat-value" id="status">Waiting...</span>
+            </div>
+            <div class="stat-item" style="border-top: 1px solid #333; padding-top: 10px; margin-top: 10px;">
+                <span class="stat-label" style="color: #4ec9b0;">Queue Status:</span>
+                <span class="stat-value" id="queue-status">-</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Queue Queued:</span>
+                <span class="stat-value" id="queue-queued">-</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Queue Processing:</span>
+                <span class="stat-value" id="queue-processing">-</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Queue Completed:</span>
+                <span class="stat-value" id="queue-completed">-</span>
+            </div>
+            <div class="controls">
+                <button onclick="control('resume')">Resume</button>
+                <button onclick="control('stop')" class="stop">Stop</button>
+                <button onclick="summarizeJobs()" class="active" title="Generate AI summaries for jobs">Summarize</button>
+                <button onclick="clearQueue()" class="stop" title="Clear all jobs from summarization queue">Clear Queue</button>
+                <button onclick="clearDescriptions()" title="Clear descriptions to re-scrape details">Clear Desc</button>
+                <button onclick="wipeDatabase()" class="stop" title="Delete all jobs from database">Wipe DB</button>
+            </div>
+        </div>
+
+        <div class="instructions">
+            <h2>Setup Instructions</h2>
+            <ol>
+                <li>Load the browser extension in Chrome/Edge</li>
+                <li>Go to <a href="https://www.jobs.ie/jobs/in-dublin" target="_blank">jobs.ie/jobs/in-dublin</a></li>
+                <li>Click the extension icon or use the floating UI</li>
+                <li>Click <code>Scrape Listings</code> to collect jobs</li>
+                <li>Click <code>Scrape Details</code> to get full descriptions</li>
+            </ol>
+            <p style="margin-top: 15px; color: #858585; font-size: 12px;">
+                Jobs will appear below as they are scraped.
+            </p>
+        </div>
+    </div>
+
+    <div class="jobs-section">
+        <div class="jobs-header">
+            <h2 style="margin: 0;">Jobs Database</h2>
+            <div class="controls">
+                <label style="color: #858585;">Scrape Status:</label>
+                <select id="status-filter" onchange="loadJobs(1)">
+                    <option value="all">All Jobs</option>
+                    <option value="success">Listings Only</option>
+                    <option value="details_scraped">With Details</option>
+                    <option value="pending">Pending</option>
+                    <option value="failed">Failed</option>
+                </select>
+                <label style="color: #858585; margin-left: 15px;">Your Status:</label>
+                <select id="job-status-filter" onchange="loadJobs(1)">
+                    <option value="all">All Jobs</option>
+                    <option value="star">⭐ Starred</option>
+                    <option value="neutral">◯ Neutral</option>
+                    <option value="ignore">✖ Ignored</option>
+                </select>
+                <button onclick="loadJobs(currentPage)">Refresh</button>
+            </div>
+            <div class="pagination">
+                <button onclick="loadJobs(1)" id="btn-first">&laquo;</button>
+                <button onclick="loadJobs(currentPage - 1)" id="btn-prev">&lsaquo;</button>
+                <span id="page-info">Page 1 of 1</span>
+                <button onclick="loadJobs(currentPage + 1)" id="btn-next">&rsaquo;</button>
+                <button onclick="loadJobs(totalPages)" id="btn-last">&raquo;</button>
+            </div>
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Title</th>
+                    <th>Company</th>
+                    <th>Location</th>
+                    <th>Salary</th>
+                    <th>Status</th>
+                    <th>Your Status</th>
+                    <th>Description</th>
+                </tr>
+            </thead>
+            <tbody id="jobs-table">
+                <tr><td colspan="6" class="loading">Loading jobs...</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Job Detail Modal -->
+    <div class="modal-overlay" id="modal" onclick="closeModal(event)">
+        <div class="modal" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h3 class="modal-title" id="modal-title">Job Title</h3>
+                <button class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="modal-meta">
+                <div class="modal-meta-item">
+                    <span class="modal-meta-label">Company</span>
+                    <span class="modal-meta-value" id="modal-company">-</span>
+                </div>
+                <div class="modal-meta-item">
+                    <span class="modal-meta-label">Location</span>
+                    <span class="modal-meta-value" id="modal-location">-</span>
+                </div>
+                <div class="modal-meta-item">
+                    <span class="modal-meta-label">Salary</span>
+                    <span class="modal-meta-value" id="modal-salary">-</span>
+                </div>
+                <div class="modal-meta-item">
+                    <span class="modal-meta-label">Job Type</span>
+                    <span class="modal-meta-value" id="modal-type">-</span>
+                </div>
+                <div class="modal-meta-item">
+                    <span class="modal-meta-label">Posted</span>
+                    <span class="modal-meta-value" id="modal-posted">-</span>
+                </div>
+                <div class="modal-meta-item">
+                    <span class="modal-meta-label">URL</span>
+                    <span class="modal-meta-value"><a id="modal-url" href="#" target="_blank" rel="noreferrer">View on Jobs.ie</a></span>
+                </div>
+            </div>
+            <div style="margin-bottom: 20px; padding: 15px; background: #1e1e1e; border-radius: 4px;">
+                <div style="color: #858585; font-size: 12px; margin-bottom: 10px;">Mark job as:</div>
+                <div class="job-status-buttons">
+                    <button class="status-btn star" data-status="star" onclick="setJobStatus(event)">⭐ Star</button>
+                    <button class="status-btn ignore" data-status="ignore" onclick="setJobStatus(event)">✖ Ignore</button>
+                    <button class="status-btn neutral" data-status="neutral" onclick="setJobStatus(event)">⊖ Neutral</button>
+                </div>
+            </div>
+            <div id="summary-section" style="display: none; margin-bottom: 20px;">
+                <h4 style="color: #4ec9b0; margin-bottom: 10px;">AI Summary</h4>
+                <div class="modal-description" id="modal-summary" style="border-left: 3px solid #4ec9b0; background: #1a2a1a;"></div>
+            </div>
+            <h4 style="color: #9cdcfe; margin-bottom: 10px;">Full Description</h4>
+            <div class="modal-description" id="modal-description">-</div>
+        </div>
+    </div>
+
+    <script>
+        let currentPage = 1;
+        let totalPages = 1;
+        let jobsCache = {};
+
+        // Toast notification system
+        function showToast(message, type = 'info', duration = 3000) {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            const messageEl = document.getElementById('toast-message');
+
+            // Set icon based on type
+            const icons = {
+                success: '✓',
+                error: '✗',
+                info: 'ℹ'
+            };
+
+            icon.textContent = icons[type] || icons.info;
+            messageEl.textContent = message;
+
+            // Remove existing type classes
+            toast.classList.remove('success', 'error', 'info');
+            toast.classList.add(type, 'show');
+
+            // Auto-hide after duration
+            setTimeout(() => {
+                toast.style.animation = 'slideOut 0.3s ease-in';
+                setTimeout(() => {
+                    toast.classList.remove('show');
+                    toast.style.animation = '';
+                }, 300);
+            }, duration);
+        }
+
+        function updateStatus() {
+            fetch('/api/status')
+                .then(r => r.json())
+                .then(data => {
+                    document.getElementById('current-page').textContent = data.current_page;
+                    document.getElementById('status').textContent = data.should_continue ? 'Running' : 'Stopped';
+
+                    if (data.database_stats) {
+                        const stats = data.database_stats;
+                        document.getElementById('db-total').textContent = stats.total || 0;
+                        document.getElementById('listings-only').textContent = stats.listings_only || 0;
+                        document.getElementById('with-details').textContent = stats.with_details || 0;
+                        document.getElementById('pending').textContent = stats.pending || 0;
+                        document.getElementById('failed').textContent = stats.failed || 0;
+                        document.getElementById('with-summary').textContent = stats.with_summary || 0;
+                    }
+                });
+
+            // Update queue status
+            fetch('/api/queue/status')
+                .then(r => r.json())
+                .then(data => {
+                    if (data.success) {
+                        let status;
+                        // Check LLM health first
+                        if (data.llm_status === 'offline' || !data.llm_healthy) {
+                            status = '🔴 LLM Offline';
+                        } else if (!data.worker_running) {
+                            status = '🔴 Stopped';
+                        } else if (data.queue.processing > 0) {
+                            status = '🟢 Processing';
+                        } else if (data.queue.queued > 0) {
+                            status = '🟡 Queued';
+                        } else {
+                            status = '🟡 Idle';
+                        }
+                        document.getElementById('queue-status').textContent = status;
+                        document.getElementById('queue-queued').textContent = data.queue.queued || 0;
+                        document.getElementById('queue-processing').textContent = data.queue.processing || 0;
+                        document.getElementById('queue-completed').textContent = data.queue.completed || 0;
+                    }
+                })
+                .catch(err => {
+                    document.getElementById('queue-status').textContent = '🔴 Error';
+                });
+        }
+
+        function control(action) {
+            fetch('/api/control', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({action})
+            }).then(() => updateStatus());
+        }
+
+        function clearDescriptions() {
+            if (!confirm('Clear all job descriptions? Jobs will need to be re-scraped for details.')) {
+                return;
+            }
+            fetch('/api/clear-descriptions', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'}
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    showToast(data.message, 'success');
+                    updateStatus();
+                    loadJobs(1);
+                } else {
+                    showToast('Failed: ' + (data.error || 'Unknown error'), 'error');
+                }
+            })
+            .catch(err => showToast('Error: ' + err.message, 'error'));
+        }
+
+        function wipeDatabase() {
+            if (!confirm('Are you sure you want to delete ALL jobs from the database? This cannot be undone.')) {
+                return;
+            }
+            fetch('/api/wipe', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'}
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    showToast('Database wiped successfully', 'success');
+                    updateStatus();
+                    loadJobs(1);
+                } else {
+                    showToast('Failed to wipe database: ' + (data.error || 'Unknown error'), 'error');
+                }
+            })
+            .catch(err => showToast('Error: ' + err.message, 'error'));
+        }
+
+        function clearQueue() {
+            if (!confirm('Clear all jobs from the summarization queue? Jobs can be re-queued later.')) {
+                return;
+            }
+            fetch('/api/queue/clear-all', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'}
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    showToast(`Queue cleared: ${data.deleted} jobs removed`, 'success');
+                    updateStatus();
+                } else {
+                    showToast('Failed to clear queue: ' + (data.error || 'Unknown error'), 'error');
+                }
+            })
+            .catch(err => showToast('Error: ' + err.message, 'error'));
+        }
+
+        function summarizeJobs() {
+            const btn = event.target;
+            btn.disabled = true;
+            btn.textContent = 'Queueing jobs...';
+
+            fetch('/api/summarize', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({limit: 1000}) // Queue all jobs needing summarization
+            })
+            .then(r => r.json())
+            .then(data => {
+                btn.disabled = false;
+                btn.textContent = 'Summarize';
+                if (data.success) {
+                    if (data.queued > 0) {
+                        showToast(`${data.queued} jobs added to queue. Worker processing in background.`, 'success');
+                    } else {
+                        showToast('No jobs need summarization.', 'info');
+                    }
+                    updateStatus();
+                    loadJobs(currentPage);
+                } else {
+                    showToast('Failed: ' + (data.error || 'Unknown error'), 'error');
+                }
+            })
+            .catch(err => {
+                btn.disabled = false;
+                btn.textContent = 'Summarize';
+                showToast('Error: ' + err.message, 'error');
+            });
+        }
+
+        function markdownToHtml(markdown) {
+            if (!markdown) return '';
+
+            let html = markdown;
+
+            // Headers (must be done before lists)
+            html = html.replace(/^#### (.*$)/gim, '<h4 style="color: #9cdcfe; margin: 15px 0 8px 0; font-size: 14px;">$1</h4>');
+            html = html.replace(/^### (.*$)/gim, '<h3 style="color: #9cdcfe; margin: 15px 0 8px 0; font-size: 15px;">$1</h3>');
+            html = html.replace(/^## (.*$)/gim, '<h2 style="color: #4ec9b0; margin: 15px 0 10px 0; font-size: 16px;">$1</h2>');
+
+            // Bold and italic
+            html = html.replace(/\*\*\*(.*?)\*\*\*/g, '<strong><em>$1</em></strong>');
+            html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            html = html.replace(/\*(.*?)\*/g, '<em>$1</em>');
+
+            // Inline code
+            html = html.replace(/`([^`]+)`/g, '<code style="background: #2d2d2d; padding: 2px 6px; border-radius: 3px; font-family: monospace; font-size: 0.9em;">$1</code>');
+
+            // Convert lists (handle nested structure)
+            const lines = html.split('\n');
+            let inList = false;
+            let processedLines = [];
+
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i];
+                const listMatch = line.match(/^(\s*)[-•*]\s+(.*)$/);
+
+                if (listMatch) {
+                    if (!inList) {
+                        processedLines.push('<ul style="margin: 10px 0; padding-left: 25px;">');
+                        inList = true;
+                    }
+                    processedLines.push(`<li style="margin: 5px 0;">${listMatch[2]}</li>`);
+                } else {
+                    if (inList && line.trim() !== '') {
+                        processedLines.push('</ul>');
+                        inList = false;
+                    }
+                    processedLines.push(line);
+                }
+            }
+
+            if (inList) {
+                processedLines.push('</ul>');
+            }
+
+            html = processedLines.join('\n');
+
+            // Paragraphs (double line breaks)
+            html = html.replace(/\n\n+/g, '</p><p style="margin: 10px 0;">');
+            html = '<p style="margin: 10px 0;">' + html + '</p>';
+
+            // Single line breaks
+            html = html.replace(/\n/g, '<br>');
+
+            // Links
+            html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer" style="color: #4ec9b0; text-decoration: none;">$1</a>');
+
+            return html;
+        }
+
+        function loadJobs(page) {
+            if (page < 1 || page > totalPages && totalPages > 0) return;
+
+            const status = document.getElementById('status-filter').value;
+            const jobStatus = document.getElementById('job-status-filter').value;
+            const tbody = document.getElementById('jobs-table');
+            tbody.innerHTML = '<tr><td colspan="7" class="loading">Loading...</td></tr>';
+
+            fetch(`/api/jobs-list?page=${page}&per_page=50&status=${status}&job_status=${jobStatus}`)
+                .then(r => r.json())
+                .then(data => {
+                    currentPage = data.page;
+                    totalPages = data.total_pages || 1;
+
+                    // Cache jobs for modal
+                    data.jobs.forEach(job => {
+                        jobsCache[job.job_id] = job;
+                    });
+
+                    // Update pagination
+                    document.getElementById('page-info').textContent = `Page ${currentPage} of ${totalPages} (${data.total} jobs)`;
+                    document.getElementById('btn-first').disabled = currentPage <= 1;
+                    document.getElementById('btn-prev').disabled = currentPage <= 1;
+                    document.getElementById('btn-next').disabled = currentPage >= totalPages;
+                    document.getElementById('btn-last').disabled = currentPage >= totalPages;
+
+                    if (data.jobs.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="6" class="empty">No jobs found</td></tr>';
+                        return;
+                    }
+
+                    tbody.innerHTML = data.jobs.map(job => `
+                        <tr style="cursor: pointer;">
+                            <td class="job-title" onclick="showJob('${job.job_id}')">
+                                <a href="${job.url || '#'}" target="_blank" onclick="event.stopPropagation()">
+                                    ${escapeHtml(job.title || 'N/A')}
+                                </a>
+                            </td>
+                            <td class="job-company" onclick="showJob('${job.job_id}')">${escapeHtml(job.company || '-')}</td>
+                            <td class="job-location" onclick="showJob('${job.job_id}')">${escapeHtml(job.location || '-')}</td>
+                            <td class="job-salary" onclick="showJob('${job.job_id}')">${escapeHtml(job.salary || '-')}</td>
+                            <td onclick="showJob('${job.job_id}')">
+                                <span class="job-status status-${job.scrape_status}">
+                                    ${job.scrape_status || 'unknown'}
+                                </span>
+                                ${job.summary ? '<span class="job-status has-summary">AI</span>' : ''}
+                            </td>
+                            <td>
+                                <div class="job-status-icons" onclick="event.stopPropagation()">
+                                    <button class="status-icon-btn star ${job.job_status === 'star' ? 'active' : ''}" data-job-id="${job.job_id}" data-status="star" onclick="updateJobStatusInline(event)">⭐</button>
+                                    <button class="status-icon-btn neutral ${job.job_status === 'neutral' ? 'active' : ''}" data-job-id="${job.job_id}" data-status="neutral" onclick="updateJobStatusInline(event)">◯</button>
+                                    <button class="status-icon-btn ignore ${job.job_status === 'ignore' ? 'active' : ''}" data-job-id="${job.job_id}" data-status="ignore" onclick="updateJobStatusInline(event)">✖</button>
+                                </div>
+                            </td>
+                            <td class="job-desc" onclick="showJob('${job.job_id}')">${escapeHtml(stripHtml(job.description_preview) || '-')}</td>
+                        </tr>
+                    `).join('');
+                })
+                .catch(err => {
+                    tbody.innerHTML = `<tr><td colspan="6" class="empty">Error loading jobs: ${err.message}</td></tr>`;
+                });
+        }
+
+        function showJob(jobId) {
+            const job = jobsCache[jobId];
+            if (!job) return;
+
+            document.getElementById('modal-title').textContent = job.title || 'N/A';
+            document.getElementById('modal-company').textContent = job.company || '-';
+            document.getElementById('modal-location').textContent = job.location || '-';
+            document.getElementById('modal-salary').textContent = job.salary || '-';
+            document.getElementById('modal-type').textContent = job.job_type || '-';
+            document.getElementById('modal-posted').textContent = job.posted_date || '-';
+            document.getElementById('modal-url').href = job.url || '#';
+
+            // Update job status buttons
+            const statusBtns = document.querySelectorAll('.status-btn');
+            statusBtns.forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.dataset.status === (job.job_status || 'neutral')) {
+                    btn.classList.add('active');
+                }
+                btn.dataset.jobId = jobId;
+            });
+
+            // Show summary if available
+            const summarySection = document.getElementById('summary-section');
+            const summaryEl = document.getElementById('modal-summary');
+            if (job.summary) {
+                summarySection.style.display = 'block';
+                summaryEl.innerHTML = markdownToHtml(job.summary);
+            } else {
+                summarySection.style.display = 'none';
+            }
+
+            // Render HTML description
+            const descEl = document.getElementById('modal-description');
+            if (job.description) {
+                descEl.innerHTML = job.description;
+            } else {
+                descEl.textContent = 'No description available';
+            }
+
+            document.getElementById('modal').classList.add('active');
+        }
+
+        function setJobStatus(event) {
+            event.stopPropagation();
+            const btn = event.target.closest('.status-btn');
+            const jobId = btn.dataset.jobId;
+            const status = btn.dataset.status;
+
+            if (!jobId) return;
+
+            fetch(`/api/jobs/${jobId}/status`, {
+                method: 'PUT',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({status})
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    // Update button state
+                    document.querySelectorAll('.status-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    
+                    // Update cache
+                    if (jobsCache[jobId]) {
+                        jobsCache[jobId].job_status = status;
+                    }
+                    
+                    // Refresh table to show updated status
+                    loadJobs(currentPage);
+                    showToast('Job status updated', 'success', 2000);
+                } else {
+                    showToast('Failed to update status: ' + (data.error || 'Unknown error'), 'error');
+                }
+            })
+            .catch(err => showToast('Error: ' + err.message, 'error'));
+        }
+
+        function updateJobStatusInline(event) {
+            event.stopPropagation();
+            const btn = event.target.closest('.status-icon-btn');
+            const jobId = btn.dataset.jobId;
+            const status = btn.dataset.status;
+
+            if (!jobId) return;
+
+            fetch(`/api/jobs/${jobId}/status`, {
+                method: 'PUT',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({status})
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    // Update cache
+                    if (jobsCache[jobId]) {
+                        jobsCache[jobId].job_status = status;
+                    }
+                    
+                    // Update all icon buttons for this job
+                    document.querySelectorAll(`.status-icon-btn[data-job-id="${jobId}"]`).forEach(b => {
+                        b.classList.remove('active');
+                        if (b.dataset.status === status) {
+                            b.classList.add('active');
+                        }
+                    });
+                    showToast('Job status updated', 'success', 2000);
+                } else {
+                    showToast('Failed to update status: ' + (data.error || 'Unknown error'), 'error');
+                }
+            })
+            .catch(err => showToast('Error: ' + err.message, 'error'));
+        }
+
+        function closeModal(event) {
+            if (!event || event.target.classList.contains('modal-overlay')) {
+                document.getElementById('modal').classList.remove('active');
+            }
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function stripHtml(html) {
+            if (!html) return '';
+            const div = document.createElement('div');
+            div.innerHTML = html;
+            return div.textContent || div.innerText || '';
+        }
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') closeModal();
+            if (e.key === 'ArrowLeft' && !document.getElementById('modal').classList.contains('active')) loadJobs(currentPage - 1);
+            if (e.key === 'ArrowRight' && !document.getElementById('modal').classList.contains('active')) loadJobs(currentPage + 1);
+        });
+
+        // Initial load
+        setInterval(updateStatus, 4000);
+        updateStatus();
+        loadJobs(1);
+    </script>
+</body>
+</html>
